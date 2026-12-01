@@ -1,0 +1,827 @@
+
+/* =====================================
+   YunBarter Step 6.4 - Booking Escrow
+   ===================================== */
+
+.yb-escrow-page {
+  min-height: calc(100vh - 70px);
+  padding: 38px 20px 60px;
+  background: #f5f7fb;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.yb-escrow-page * {
+  box-sizing: border-box;
+}
+
+.yb-escrow-content {
+  display: grid;
+  gap: 28px;
+  max-width: 1080px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+/* ===== 深色主視覺 ===== */
+
+.yb-escrow-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 32px;
+  border-radius: 22px;
+  background: linear-gradient(
+    135deg,
+    #101d37,
+    #183455 58%,
+    #1b5266
+  );
+  color: #fff;
+  box-shadow: 0 14px 30px rgba(16, 29, 55, 0.13);
+}
+
+.yb-escrow-hero::before {
+  content: '';
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  top: -180px;
+  right: -80px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.05);
+  pointer-events: none;
+}
+
+.yb-escrow-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.yb-escrow-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #bfdbfe;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.yb-escrow-hero h1 {
+  margin: 15px 0 12px;
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+}
+
+.yb-escrow-hero p {
+  max-width: 700px;
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.yb-escrow-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.yb-escrow-hero-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 9px;
+  background: rgba(255,255,255,0.08);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ===== 交易紀錄標題 ===== */
+
+.yb-escrow-page .yb-chain-section {
+  min-width: 0;
+}
+
+.yb-escrow-page .yb-chain-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.yb-escrow-page .yb-chain-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 21px;
+}
+
+.yb-escrow-page .yb-chain-section-heading h2 svg {
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.yb-chain-count {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.yb-escrow-page .yb-chain-section > p {
+  font-size: 13px;
+}
+
+/* ===== 交易卡片 ===== */
+
+.yb-escrow-page .yb-chain-card {
+  min-width: 0;
+  box-shadow: 0 5px 18px rgba(15,23,42,0.035);
+  transition: box-shadow 0.2s ease;
+}
+
+.yb-escrow-page .yb-chain-card:hover {
+  box-shadow: 0 8px 24px rgba(15,23,42,0.07);
+}
+
+.yb-chain-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.yb-chain-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.yb-escrow-page .yb-chain-card-title strong {
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.yb-chain-card-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 15px 0 20px;
+}
+
+.yb-chain-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.yb-chain-person svg {
+  flex-shrink: 0;
+}
+
+.yb-chain-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.yb-chain-amount strong {
+  color: #0f172a;
+  font-size: 27px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.yb-chain-amount span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ===== 付款與課程資訊 ===== */
+
+.yb-escrow-page .yb-chain-payment-info {
+  padding: 13px 15px;
+  background: #f8fafc;
+  border: 1px solid #edf1f6;
+  border-radius: 12px;
+}
+
+.yb-escrow-page .yb-chain-time {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #475569;
+  line-height: 1.7;
+}
+
+.yb-chain-time svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: #64748b;
+}
+
+.yb-escrow-page .yb-chain-card > p {
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+/* ===== 交易操作按鈕 ===== */
+
+.yb-escrow-page .yb-chain-actions {
+  align-items: center;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #edf1f6;
+}
+
+.yb-escrow-page .yb-chain-actions > a,
+.yb-escrow-page .yb-chain-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.yb-escrow-page .yb-chain-actions > a {
+  color: #2563eb !important;
+  border-color: #bfdbfe !important;
+  background: #eff6ff !important;
+}
+
+.yb-escrow-page .yb-chain-actions > button:hover:not(:disabled) {
+  background: #f1f5f9 !important;
+}
+
+.yb-escrow-page button:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.6;
+}
+
+.yb-escrow-page button:focus-visible,
+.yb-escrow-page a:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+/* ===== 無交易紀錄 ===== */
+
+.yb-escrow-page .yb-chain-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 50px 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  background: #fff;
+  text-align: center;
+}
+
+.yb-chain-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.yb-chain-empty h3 {
+  margin: 4px 0 0;
+  font-size: 17px;
+}
+
+.yb-chain-empty p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* ===== 交易確認 Modal ===== */
+
+.yb-escrow-page .yb-chain-modal {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(15,23,42,0.2);
+}
+
+.yb-escrow-page .yb-chain-modal h3 {
+  margin: 0;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.yb-escrow-page .yb-chain-modal p {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.yb-escrow-page .yb-chain-modal textarea {
+  min-height: 100px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.yb-escrow-page .yb-chain-modal button {
+  min-height: 44px;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.yb-escrow-page .yb-chain-modal button[type="submit"] {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: white !important;
+}
+
+/* ===== 舊點數封存 ===== */
+
+.yb-escrow-archive {
+  padding: 24px;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+.yb-escrow-archive-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #64748b;
+}
+
+.yb-escrow-archive-heading h2 {
+  margin: 0;
+  color: #334155;
+  font-size: 19px;
+}
+
+.yb-escrow-description {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.yb-escrow-archive-card {
+  margin-top: 12px;
+  padding: 17px;
+  border-radius: 12px;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.yb-escrow-archive-card p {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.yb-escrow-error {
+  color: #b91c1c;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 平板 RWD ===== */
+
+@media (max-width: 860px) {
+  .yb-escrow-content {
+    gap: 22px;
+  }
+
+  .yb-escrow-hero {
+    padding: 26px;
+  }
+}
+
+/* ===== 手機 RWD ===== */
+
+@media (max-width: 600px) {
+  .yb-escrow-page {
+    padding: 22px 14px 36px;
+  }
+
+  .yb-escrow-content {
+    gap: 20px;
+  }
+
+  .yb-escrow-hero {
+    padding: 22px 18px;
+    border-radius: 18px;
+  }
+
+  .yb-escrow-hero h1 {
+    font-size: 26px;
+  }
+
+  .yb-escrow-hero p {
+    font-size: 13px;
+  }
+
+  .yb-escrow-hero-tags {
+    gap: 8px;
+  }
+
+  .yb-escrow-hero-tags span {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+
+  .yb-escrow-page .yb-chain-card {
+    padding: 18px !important;
+    border-radius: 16px !important;
+  }
+
+  .yb-escrow-page .yb-chain-section-heading h2 {
+    font-size: 19px;
+  }
+
+  .yb-escrow-page .yb-chain-card-title strong {
+    font-size: 16px;
+  }
+
+  .yb-chain-amount strong {
+    font-size: 23px;
+  }
+
+  .yb-chain-card-summary {
+    gap: 15px;
+  }
+
+  .yb-escrow-page .yb-chain-actions > a,
+  .yb-escrow-page .yb-chain-actions > button {
+    flex: 1 1 130px;
+    min-height: 44px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .yb-escrow-page .yb-chain-modal-overlay {
+    padding: 14px !important;
+  }
+
+  .yb-escrow-page .yb-chain-modal {
+    padding: 20px !important;
+    max-height: calc(100dvh - 28px);
+  }
+
+  .yb-escrow-archive {
+    padding: 18px;
+  }
+}
+
+/* ===== 小尺寸手機 ===== */
+
+@media (max-width: 360px) {
+  .yb-escrow-page {
+    padding: 16px 10px 28px;
+  }
+
+  .yb-escrow-hero h1 {
+    font-size: 23px;
+  }
+
+  .yb-escrow-page .yb-chain-card {
+    padding: 15px !important;
+  }
+
+  .yb-chain-card-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+/* =========================================
+   Step 6.4.2 - 交易篩選與精簡卡片
+   ========================================= */
+
+/* ===== 篩選工具列 ===== */
+
+.yb-escrow-page .yb-chain-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+/* ===== 角色篩選頁籤 ===== */
+
+.yb-chain-role-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+
+.yb-chain-role-tab {
+  padding: 10px 15px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.yb-chain-role-tab:hover:not(.is-active) {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.yb-chain-role-tab.is-active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37,99,235,0.2);
+}
+
+/* ===== 狀態篩選 ===== */
+
+.yb-chain-filter-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.yb-chain-filter-label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.yb-chain-status-select {
+  min-width: 145px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.yb-chain-status-select:focus {
+  border-color: #2563eb;
+  outline: 2px solid rgba(37,99,235,0.12);
+}
+
+/* ===== 清除篩選 ===== */
+
+.yb-chain-reset-filter {
+  padding: 8px 4px;
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.yb-chain-reset-filter:hover {
+  text-decoration: underline;
+}
+
+.yb-chain-reset-empty {
+  margin-top: 6px;
+  padding: 10px 18px;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.yb-chain-reset-empty:hover {
+  background: #dbeafe;
+}
+
+/* ===== 精簡交易卡片 ===== */
+
+.yb-escrow-page .yb-chain-card {
+  padding: 20px 24px !important;
+  border-radius: 16px !important;
+}
+
+.yb-escrow-page .yb-chain-card-top {
+  margin-bottom: 10px;
+}
+
+.yb-escrow-page .yb-chain-card-summary {
+  margin: 10px 0 14px;
+}
+
+.yb-escrow-page .yb-chain-card-title strong {
+  font-size: 17px;
+}
+
+.yb-escrow-page .yb-chain-amount strong {
+  font-size: 25px;
+}
+
+/* ===== 整合付款編號與課程時間 ===== */
+
+.yb-escrow-page .yb-chain-detail-bar {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  border: 1px solid #edf1f6;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.yb-escrow-page .yb-chain-detail-bar
+.yb-chain-time {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+.yb-escrow-page .yb-chain-payment-id {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  justify-self: end;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 縮減卡片底部留白 ===== */
+
+.yb-escrow-page .yb-chain-card > p {
+  margin: 10px 0;
+}
+
+.yb-escrow-page .yb-chain-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.yb-escrow-page .yb-chain-actions > a,
+.yb-escrow-page .yb-chain-actions > button {
+  min-height: 36px;
+}
+
+/* ===== 平板 RWD ===== */
+
+@media (max-width: 860px) {
+  .yb-escrow-page .yb-chain-filters {
+    gap: 12px;
+  }
+
+  .yb-chain-filter-right {
+    flex-wrap: wrap;
+  }
+}
+
+/* ===== 手機 RWD ===== */
+
+@media (max-width: 600px) {
+  .yb-escrow-page .yb-chain-filters {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .yb-chain-role-tabs {
+    width: 100%;
+  }
+
+  .yb-chain-role-tab {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+
+  .yb-chain-filter-right {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .yb-chain-status-select {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+  }
+
+  .yb-chain-reset-filter {
+    padding: 10px 4px;
+  }
+
+  .yb-escrow-page .yb-chain-card {
+    padding: 16px !important;
+  }
+
+  .yb-escrow-page .yb-chain-detail-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .yb-escrow-page .yb-chain-detail-bar
+  .yb-chain-time {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .yb-escrow-page .yb-chain-payment-id {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .yb-escrow-page .yb-chain-card-summary {
+    margin: 10px 0 12px;
+  }
+
+  .yb-escrow-page .yb-chain-card-title strong {
+    font-size: 16px;
+  }
+
+  .yb-escrow-page .yb-chain-amount strong {
+    font-size: 23px;
+  }
+
+  .yb-escrow-page .yb-chain-actions > a,
+  .yb-escrow-page .yb-chain-actions > button {
+    min-height: 44px;
+  }
+}
+
+/* ===== 小尺寸手機 ===== */
+
+@media (max-width: 360px) {
+  .yb-chain-role-tab {
+    padding: 9px 4px;
+    font-size: 11px;
+  }
+
+  .yb-escrow-page .yb-chain-card {
+    padding: 14px !important;
+  }
+
+  .yb-chain-filter-label {
+    font-size: 11px;
+  }
+}

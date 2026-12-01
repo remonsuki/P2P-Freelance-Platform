@@ -1,0 +1,232 @@
+
+/* ========================================
+   YunBarter Step 6.5 - Dashboard
+   ======================================== */
+
+/* ===== 我的工作區 ===== */
+
+.yb-dashboard-workspace {
+  min-width: 0;
+}
+
+.yb-dashboard-workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.yb-dashboard-workspace-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.yb-dashboard-workspace-heading h2 svg {
+  color: #3b82f6;
+  flex-shrink: 0;
+}
+
+.yb-dashboard-workspace-heading > span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* ===== 快捷入口排列 ===== */
+
+.yb-dashboard-quick-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* ===== 快捷功能卡片 ===== */
+
+.yb-dashboard-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  text-decoration: none;
+  box-sizing: border-box;
+  box-shadow:
+    0 4px 16px rgba(15, 23, 42, 0.035);
+
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.yb-dashboard-quick-card:hover {
+  transform: translateY(-3px);
+  border-color: #bfdbfe;
+  box-shadow:
+    0 8px 22px rgba(15, 23, 42, 0.08);
+}
+
+.yb-dashboard-quick-card:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+/* ===== 功能圖示 ===== */
+
+.yb-dashboard-quick-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  flex-shrink: 0;
+
+  transition: transform 0.2s ease;
+}
+
+.yb-dashboard-quick-card:hover
+.yb-dashboard-quick-icon {
+  transform: scale(1.05);
+}
+
+/* ===== 功能文字 ===== */
+
+.yb-dashboard-quick-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.yb-dashboard-quick-info h3 {
+  margin: 0 0 6px;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.yb-dashboard-quick-info p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 右側箭頭 ===== */
+
+.yb-dashboard-quick-arrow {
+  flex-shrink: 0;
+  color: #94a3b8;
+
+  transition:
+    transform 0.2s ease,
+    color 0.2s ease;
+}
+
+.yb-dashboard-quick-card:hover
+.yb-dashboard-quick-arrow {
+  color: #2563eb;
+  transform: translateX(3px);
+}
+
+/* ===== 平板 RWD ===== */
+
+@media (max-width: 960px) {
+  .yb-dashboard-quick-grid {
+    gap: 12px;
+  }
+
+  .yb-dashboard-quick-card {
+    padding: 16px 13px;
+    gap: 10px;
+  }
+
+  .yb-dashboard-quick-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+  }
+
+  .yb-dashboard-quick-info h3 {
+    font-size: 15px;
+  }
+
+  .yb-dashboard-quick-info p {
+    font-size: 11px;
+  }
+}
+
+/* ===== 手機 RWD ===== */
+
+@media (max-width: 680px) {
+  .yb-dashboard-workspace-heading {
+    margin-bottom: 12px;
+  }
+
+  .yb-dashboard-workspace-heading h2 {
+    font-size: 19px;
+  }
+
+  .yb-dashboard-workspace-heading > span {
+    display: none;
+  }
+
+  .yb-dashboard-quick-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .yb-dashboard-quick-card {
+    padding: 14px;
+    gap: 13px;
+    border-radius: 14px;
+  }
+
+  .yb-dashboard-quick-icon {
+    width: 43px;
+    height: 43px;
+  }
+
+  .yb-dashboard-quick-info h3 {
+    font-size: 15px;
+    margin-bottom: 3px;
+  }
+
+  .yb-dashboard-quick-info p {
+    font-size: 12px;
+  }
+
+  .yb-dashboard-quick-arrow {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* ===== 減少動畫偏好 ===== */
+
+@media (prefers-reduced-motion: reduce) {
+  .yb-dashboard-quick-card,
+  .yb-dashboard-quick-icon,
+  .yb-dashboard-quick-arrow {
+    transition: none;
+  }
+
+  .yb-dashboard-quick-card:hover,
+  .yb-dashboard-quick-card:hover
+  .yb-dashboard-quick-icon,
+  .yb-dashboard-quick-card:hover
+  .yb-dashboard-quick-arrow {
+    transform: none;
+  }
+}

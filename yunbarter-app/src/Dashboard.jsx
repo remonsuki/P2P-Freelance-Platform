@@ -1,19 +1,54 @@
 
 import { Link } from 'react-router-dom';
 import {
-  Search, Sparkles, Clock, User, ArrowUpRight
+  Search, Sparkles, Clock, User, ArrowUpRight,
+  LayoutGrid, ShieldCheck, Wallet,
+  UserRound, ChevronRight
 } from 'lucide-react';
 
-// 不同技能分類的封面顏色
-const categoryGradients = {
-  程式: 'linear-gradient(135deg, #11998e, #38ef7d)',
-  音樂: 'linear-gradient(135deg, #ff9a9e, #fecfef)',
-  語言: 'linear-gradient(135deg, #a18cd1, #fbc2eb)',
-};
+import './Dashboard.css';
+import { getCategoryTheme } from './utils/categoryThemes';
 
-const defaultGradient =
-  'linear-gradient(135deg, #89f7fe, #66a6ff)';
+/* ===== Step 6.5：會員快捷入口 ===== */
 
+const quickActions = [
+  {
+    title: '我的預約',
+    description: '管理學習與授課紀錄',
+    to: '/bookings',
+    icon: ShieldCheck,
+    iconBackground: '#ede9fe',
+    iconColor: '#7c3aed',
+  },
+  {
+    title: '我的錢包',
+    description: '查看 SKILL 與交易明細',
+    to: '/wallet',
+    icon: Wallet,
+    iconBackground: '#fef3c7',
+    iconColor: '#b45309',
+  },
+  {
+    title: '個人資料',
+    description: '管理個人資訊與課程',
+    to: '/profile',
+    icon: UserRound,
+    iconBackground: '#dbeafe',
+    iconColor: '#2563eb',
+  },
+];
+function CourseCategoryIcon({ category }) {
+  const Icon = getCategoryTheme(category).icon;
+
+  return (
+    <Icon
+      size={35}
+      color="white"
+      strokeWidth={1.5}
+      aria-hidden="true"
+    />
+  );
+}
 export default function Dashboard({ userName, teachers }) {
   const hour = new Date().getHours();
   const greeting =
@@ -33,11 +68,11 @@ export default function Dashboard({ userName, teachers }) {
     <div style={{
       backgroundColor: '#f8fafc',
       minHeight: 'calc(100vh - 70px)',
-      padding: '50px 20px',
+      padding: 'clamp(24px, 3vw, 38px) 20px 48px',
       fontFamily: 'sans-serif',
     }}>
       <div style={{
-        maxWidth: '1000px',
+        maxWidth: '1080px',
         margin: '0 auto',
         display: 'flex',
         flexDirection: 'column',
@@ -48,7 +83,7 @@ export default function Dashboard({ userName, teachers }) {
         <section style={{
           background: 'linear-gradient(135deg, #0f172a, #1e293b)',
           borderRadius: '24px',
-          padding: '40px',
+          padding: 'clamp(22px, 3.5vw, 36px)',
           color: 'white',
           position: 'relative',
           overflow: 'hidden',
@@ -81,7 +116,7 @@ export default function Dashboard({ userName, teachers }) {
 
             <h1 style={{
               margin: '0 0 15px',
-              fontSize: '36px',
+              fontSize: 'clamp(25px, 3vw, 36px)',
               fontWeight: 900,
               lineHeight: 1.3,
             }}>
@@ -148,6 +183,80 @@ export default function Dashboard({ userName, teachers }) {
             </div>
           </div>
         </section>
+
+
+        {/* ===== Step 6.5：我的工作區 ===== */}
+
+        <section className="yb-dashboard-workspace">
+
+          <div className="yb-dashboard-workspace-heading">
+            <h2>
+              <LayoutGrid
+                size={21}
+                aria-hidden="true"
+              />
+              我的工作區
+            </h2>
+
+            <span>
+              快速管理你的學習與授課
+            </span>
+          </div>
+
+          <div className="yb-dashboard-quick-grid">
+
+            {quickActions.map(action => {
+              const Icon = action.icon;
+
+              return (
+                <Link
+                  key={action.to}
+                  to={action.to}
+                  className="yb-dashboard-quick-card"
+                >
+
+                  <span
+                    className="yb-dashboard-quick-icon"
+                    style={{
+                      backgroundColor:
+                        action.iconBackground,
+                      color:
+                        action.iconColor
+                    }}
+                  >
+                    <Icon
+                      size={24}
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                  </span>
+
+                  <div className="yb-dashboard-quick-info">
+
+                    <h3>
+                      {action.title}
+                    </h3>
+
+                    <p>
+                      {action.description}
+                    </p>
+
+                  </div>
+
+                  <ChevronRight
+                    className="yb-dashboard-quick-arrow"
+                    size={19}
+                    aria-hidden="true"
+                  />
+
+                </Link>
+              );
+            })}
+
+          </div>
+
+        </section>
+
 
         {/* ===== 最新上架課程 ===== */}
         <section>
@@ -311,9 +420,7 @@ export default function Dashboard({ userName, teachers }) {
                   display: 'flex',
                   justifyContent: 'center',
                   alignItems: 'center',
-                  background:
-                    categoryGradients[teacher.category] ||
-                    defaultGradient,
+                  background: getCategoryTheme(teacher.category).gradient,
                 }}>
                   {/* 背景裝飾圓形 */}
                   <div style={{
@@ -354,7 +461,7 @@ export default function Dashboard({ userName, teachers }) {
                     alignItems: 'center',
                     position: 'relative',
                   }}>
-                    <Sparkles size={35} color="white" />
+                    <CourseCategoryIcon category={teacher.category} />
                   </div>
                 </div>
 
@@ -376,8 +483,8 @@ export default function Dashboard({ userName, teachers }) {
                   }}>
                     <span style={{
                       padding: '6px 12px',
-                      backgroundColor: '#eff6ff',
-                      color: '#2563eb',
+                      backgroundColor: getCategoryTheme(teacher.category).badgeBg,
+                      color: getCategoryTheme(teacher.category).badgeColor,
                       borderRadius: '8px',
                       fontSize: '12px',
                       fontWeight: 'bold',

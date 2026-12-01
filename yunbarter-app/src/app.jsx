@@ -580,6 +580,7 @@ function AppContent() {
         >
           {isLoggedIn && !isAuthLoading && (
             <ConnectWalletButton
+              showAddress={false}
               onError={msg =>
                 showNotification(
                   'error',
@@ -803,6 +804,7 @@ function AppContent() {
                   borderBottom: '1px solid #f1f5f9'
                 }}>
                   <ConnectWalletButton
+                    showAddress={false}
                     onError={msg =>
                       showNotification(
                         'error',
