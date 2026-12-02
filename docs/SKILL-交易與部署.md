@@ -64,7 +64,7 @@ cd D:\二技專題\P2P-Freelance-Platform\blockchain
 npm run create-quote-key
 ```
 
-若已有 `yunbarter-backend/.env.chain.local`，使用原本的金鑰，此指令只用於初次建立。工具會顯示公開的 `QUOTE_SIGNER_ADDRESS`，請填入部署設定。後端自動載入此檔案，部署後合約固定使用這個簽章地址。
+初次設定時，工具會將專用簽章金鑰寫入 `yunbarter-backend/.env`。若已有生效的金鑰，工具會沿用它。請將工具顯示的公開 `QUOTE_SIGNER_ADDRESS` 填入部署設定，託管合約部署後會固定使用該地址。
 
 ### 3. 設定並預覽部署
 
@@ -111,7 +111,7 @@ SKILL_TOKEN_ADDRESS=0xF3A9Ad79A8bCDF5F58C4d79BADebB3F47715B009
 SKILL_ESCROW_ADDRESS=已查驗的託管合約地址
 ```
 
-`CHAIN_QUOTE_PRIVATE_KEY` 由 `.env.chain.local` 提供。先執行 `npm run db:migrate`，再啟動或重啟後端。用 `GET /api/chain/config` 檢查回傳的 `enabled: true`、`chainId: 11155111` 和託管地址。準備期間設定 `CHAIN_ENABLED=false`，付款會暫停。若後端讀到舊鏈設定，會停用 SKILL 交易，註冊與登入仍可使用。舊 YTC 只供查閱，原點數交易 API 回傳 `410`。
+`CHAIN_QUOTE_PRIVATE_KEY` 與上述設定都放在 `yunbarter-backend/.env`。先執行 `npm run db:migrate`，再啟動或重啟後端。用 `GET /api/chain/config` 檢查回傳的 `enabled: true`、`chainId: 11155111` 和託管地址。準備期間設定 `CHAIN_ENABLED=false`，付款會暫停。若後端讀到舊鏈設定，會停用 SKILL 交易，註冊與登入仍可使用。舊 YTC 只供查閱，原點數交易 API 回傳 `410`。
 
 有未結束付款時不要更換鏈、代幣、託管合約或報價金鑰；每筆付款保存原合約與錢包快照，必須在原設定下同步。老師與學生的已綁定錢包不能更換；切換 MetaMask 帳戶只會造成錢包不符，不會改寫綁定或交易地址。
 
@@ -135,7 +135,7 @@ npm run wallets:top-up -- --eth-only --eth-target 0.0016 --batch five-lessons --
 npm run wallets:top-up -- --eth-only --eth-target 0.0016 --batch five-lessons --verify
 ```
 
-註冊完成後，後端為該帳號排入一次 30 SKILL 和一次 0.0016 ETH 發放。先執行 `npm run db:migrate`，並在本機 `yunbarter-backend/.env.starter.local` 設定 `STARTER_FUNDS_ENABLED=true` 與專用測試錢包的 `STARTER_FUNDS_PRIVATE_KEY`。為 20 位新會員備款時，發放錢包需要至少 600 SKILL 和 0.032 Sepolia ETH 本金，另留兩種轉帳的 Gas。兩筆轉帳各自保存簽署交易及收據狀態，缺少資金或 RPC 中斷時會留在佇列，帳號仍可註冊和登入。
+註冊完成後，後端為該帳號排入一次 30 SKILL 和一次 0.0016 ETH 發放。先執行 `npm run db:migrate`，並在本機 `yunbarter-backend/.env` 設定 `STARTER_FUNDS_ENABLED=true` 與專用測試錢包的 `STARTER_FUNDS_PRIVATE_KEY`。為 20 位新會員備款時，發放錢包需要至少 600 SKILL 和 0.032 Sepolia ETH 本金，另留兩種轉帳的 Gas。兩筆轉帳各自保存簽署交易及收據狀態，缺少資金或 RPC 中斷時會留在佇列，帳號仍可註冊和登入。
 
 ## 交易中斷時
 

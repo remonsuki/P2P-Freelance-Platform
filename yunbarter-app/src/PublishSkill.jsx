@@ -1,24 +1,12 @@
-import { apiFetch } from './services/api';
+import { generateCourseDraft } from './services/api';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, BookOpen, CircleDollarSign, Tags, AlignLeft, Send, Loader2 } from 'lucide-react';
+import catalog from '../../shared/catalog.json' with { type: 'json' };
 
 const referenceLabels = { similar: '相似', category: '同類別', catalog: '全站' };
 const priceFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 6 });
-const categoryLabels = {
-  程式: '程式開發',
-  語言: '語言學習',
-  音樂: '音樂藝術',
-  設計: '視覺設計',
-  運動: '健身運動',
-  飲食: '飲食',
-  影像: '影像',
-  手作: '手作',
-  職場: '職場',
-  園藝: '園藝',
-  生活: '生活',
-  綜合: '其他綜合',
-};
+const categoryLabels = catalog.categories;
 
 export default function PublishSkill({ onAddTeacher, showNotification }) {
   const navigate = useNavigate();
@@ -83,19 +71,9 @@ export default function PublishSkill({ onAddTeacher, showNotification }) {
     generationRequest.current = request;
     setIsGenerating(true);
     try {
-      const response = await apiFetch('/api/ai/generate', {
-        method: 'POST',
-        signal: request.signal,
-        body: JSON.stringify({ skill: skill.trim(), style: aiStyle, description }),
-      });
-      const data = await response.json().catch(() => null);
+      const data = await generateCourseDraft({ skill: skill.trim(), style: aiStyle, description }, request.signal);
       if (generationRequest.current !== request) return;
 
-      if (!response.ok) {
-        if (response.status === 401) window.dispatchEvent(new Event('yunbarter:unauthorized'));
-        showNotification('error', '生成失敗', data?.error || '暫時無法產生課程草稿，請稍後再試。');
-        return;
-      }
       if (typeof data?.title !== 'string' || !data.title.trim()
         || typeof data.description !== 'string' || !data.description.trim()
         || typeof data.category !== 'string' || !Object.hasOwn(categoryLabels, data.category)
@@ -109,9 +87,10 @@ export default function PublishSkill({ onAddTeacher, showNotification }) {
       setPrice(String(data.price));
       setPricing({ ...data.pricing, suggestedPrice: data.price });
       showNotification('success', '草稿已生成', '可確認或調整草稿內容，再發布課程。');
-    } catch {
+    } catch (error) {
       if (generationRequest.current === request) {
-        showNotification('error', '連線異常', '暫時無法連線產生課程草稿，請稍後再試。');
+        if (error.status) showNotification('error', '生成失敗', error.message);
+        else showNotification('error', '連線異常', '暫時無法連線產生課程草稿，請稍後再試。');
       }
     } finally {
       if (generationRequest.current === request) {

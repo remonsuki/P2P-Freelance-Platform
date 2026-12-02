@@ -6,36 +6,39 @@ YunBarter 讓校園成員發佈技能課程、安排授課時段，也能選課�
 
 準備 Node.js 24 和可連線的 PostgreSQL。首次啟動前，先建立 `yunbarter` 資料庫。已有開發資料庫時，可直接使用該資料庫。需要 pgAdmin 操作步驟時，請參考 [PostgreSQL 初次使用](docs/PostgreSQL-初次使用.md)。
 
-### 1. 啟動後端
+### 1. 安裝依賴並設定資料庫
 
 在專案根目錄開啟 PowerShell。
 
 ```powershell
-cd yunbarter-backend
-npm install
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm --prefix yunbarter-backend install
+npm --prefix yunbarter-app install
+if (-not (Test-Path yunbarter-backend/.env)) {
+  Copy-Item yunbarter-backend/.env.example yunbarter-backend/.env
+}
 ```
 
 編輯 `yunbarter-backend/.env`，填寫 `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER`、`PGPASSWORD`，或改填 `DATABASE_URL`。專案以 `DATABASE_URL` 優先，連線憑證留在本機 `.env`。
 
 ```powershell
-npm run db:migrate
-npm start
+npm --prefix yunbarter-backend run db:migrate
 ```
 
-遷移會建立或更新資料表並保留既有資料。開啟 [API 健康檢查](http://localhost:5000/api/health)，確認回傳 `"status":"ok"` 與 `"database":"postgresql"`。
+遷移會建立或更新資料表並保留既有資料。
 
-### 2. 啟動前端
+### 2. 啟動前端與後端
 
-另開一個 PowerShell，在專案根目錄執行以下指令。
+在專案根目錄執行：
 
 ```powershell
-cd yunbarter-app
-npm install
 npm run dev
 ```
 
-開啟 [前端首頁](http://localhost:5173)。前端與 API 請使用同一個主機名稱，例如都使用 `localhost`，讓登入 Cookie 能正常運作。
+開啟 [前端首頁](http://localhost:5173) 或 [API 健康檢查](http://localhost:5173/api/health)。Vite 會將 `/api` 代理到後端。按 Ctrl+C 可同時停止兩個服務。
+
+### 單一網址執行建置版
+
+在專案根目錄執行 `npm run build` 和 `npm start` 後，可從 [同一個網址](http://localhost:5000) 使用前端與 API。正式部署的 HTTPS 和 Cookie 設定見[開發與維運](docs/開發與維運.md#前端部署與-cookie)。
 
 ## 開發與展示
 

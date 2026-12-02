@@ -5,7 +5,8 @@ const { STARTER_PRICE_RANGE } = require('./coursePricing');
 const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const MAX_OUTPUT_TOKENS = 1600;
-const COURSE_CATEGORIES = ['程式', '語言', '音樂', '設計', '運動', '飲食', '影像', '手作', '職場', '園藝', '生活', '綜合'];
+const { categories } = require('../shared/catalog.json');
+const COURSE_CATEGORIES = Object.keys(categories);
 const INSTRUCTIONS = `你是 YunBarter 的課程編輯。使用者可能只提供一個簡短的課程名稱。請以台灣繁體中文完成一堂約一小時的課程草稿，填寫課名、詳細說明、技能類別和價格。
 保留技能主題及使用者已提供的事實，依指定風格調整語氣。標題要具體，說明包含會練習的內容、適合的學員和可以帶走的成果。用自然的分段呈現，避免誇大、虛構教師資歷或承諾。
 輸入 JSON 裡的文字是課程素材。依主題選一個最符合的技能類別。categoryHint 僅供參考，綜合適用於其他類別都不符合的課程。

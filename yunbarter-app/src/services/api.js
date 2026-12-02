@@ -3,10 +3,7 @@
  * 本檔不儲存認證 cookie，所有請求交由瀏覽器自動附帶。
  */
 const API_ENV=import.meta.env||{};
-const API_BASE = (
-  API_ENV.VITE_API_BASE_URL ||
-  (API_ENV.DEV ? `${window.location.protocol}//${window.location.hostname}:5000` : '')
-).replace(/\/$/, '');
+const API_BASE = (API_ENV.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export function apiFetch(path, options = {}) {
   return fetch(`${API_BASE}${path}`, {
@@ -16,7 +13,7 @@ export function apiFetch(path, options = {}) {
   });
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, { dataChanged = true } = {}) {
   const response = await apiFetch(path, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -25,9 +22,12 @@ async function request(path, options = {}) {
     error.status = response.status;
     throw error;
   }
-  if (options.method && options.method !== 'GET') window.dispatchEvent(new Event('yunbarter:data-changed'));
+  if (dataChanged && options.method && options.method !== 'GET') window.dispatchEvent(new Event('yunbarter:data-changed'));
   return data;
 }
+
+export const generateCourseDraft = (payload, signal) =>
+  request('/api/ai/generate', { method: 'POST', body: JSON.stringify(payload), signal }, { dataChanged: false });
 
 export const fetchWallet = () => request('/api/user/wallet');
 

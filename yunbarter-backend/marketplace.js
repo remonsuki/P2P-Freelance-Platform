@@ -1,10 +1,10 @@
 const { transaction } = require('./db');
+const { slots } = require('../shared/catalog.json');
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
-const SLOT = { Morning: ['morning','09:00','10:00'], Afternoon: ['afternoon','14:00','15:00'], Night: ['evening','19:00','20:00'] };
-const LABEL = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Night' };
+const LABEL = Object.fromEntries(Object.entries(slots).map(([code, { type }]) => [type, code]));
 const ACTIVE = "('confirmed','disputed','completed')";
 
 function text(value, name, max = 10000) {
@@ -20,9 +20,13 @@ function amount(value) {
   return String(value);
 }
 function slot(value) {
-  const parts = typeof value === 'string' && /^(\d{4}-\d{2}-\d{2})\|(Morning|Afternoon|Night)$/.exec(value);
-  if (!parts || !Number.isFinite(Date.parse(parts[1])) || new Date(parts[1]).toISOString().slice(0,10)!==parts[1]) throw new HttpError(400,'授課日期或時段格式不正確');
-  return { date: parts[1], type: SLOT[parts[2]][0], start: SLOT[parts[2]][1], end: SLOT[parts[2]][2], key: value };
+  const parts = typeof value === 'string' && /^(\d{4}-\d{2}-\d{2})\|([A-Za-z]+)$/.exec(value);
+  if (!parts || !Object.hasOwn(slots, parts[2]) || !Number.isFinite(Date.parse(parts[1]))
+      || new Date(parts[1]).toISOString().slice(0, 10) !== parts[1]) {
+    throw new HttpError(400, '授課日期或時段格式不正確');
+  }
+  const { type, start, end } = slots[parts[2]];
+  return { date: parts[1], type, start, end, key: value };
 }
 
 async function courseCards(db, teacherId = null) {

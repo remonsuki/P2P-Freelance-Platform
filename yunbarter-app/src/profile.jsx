@@ -7,6 +7,7 @@ import {
 import { Link } from 'react-router-dom';
 import { fetchProfile, updateProfile, fetchBookings } from './services/api';
 import { useLiveData } from './hooks/useLiveData';
+import { courseSlots, formatCourseTime } from './utils/courseTimes';
 import './Profile.css';
 
 // 共用卡片樣式
@@ -64,7 +65,7 @@ export default function Profile({
 
   const [availableTimes, setAvailableTimes] = useState([]);
   const [newDate, setNewDate] = useState('');
-  const [newSlot, setNewSlot] = useState('Morning');
+  const [newSlot, setNewSlot] = useState(() => Object.keys(courseSlots)[0]);
   const [lockedTimes, setLockedTimes] = useState([]);
 
   const [isSaving, setIsSaving] = useState(false);
@@ -159,20 +160,6 @@ export default function Profile({
     }
 
     setAvailableTimes(prev => [...prev, timeKey].sort());
-  };
-
-  const formatDisplayTime = (timeKey) => {
-    const [date, slot] = timeKey.split('|');
-
-    const names = {
-      Morning: '早上',
-      Afternoon: '下午',
-      Night: '晚上',
-    };
-
-    return slot
-      ? `${date} ${names[slot] || slot}`
-      : timeKey;
   };
 
   // 儲存會員資料及排班
@@ -635,9 +622,9 @@ export default function Profile({
                       marginTop: '6px',
                     }}
                   >
-                    <option value="Morning">早上</option>
-                    <option value="Afternoon">下午</option>
-                    <option value="Night">晚上</option>
+                    {Object.entries(courseSlots).map(([code, { label }]) => (
+                      <option key={code} value={code}>{label}</option>
+                    ))}
                   </select>
                 </label>
 
@@ -685,7 +672,7 @@ export default function Profile({
                     }}
                   >
                     <Calendar size={14} />
-                    {formatDisplayTime(timeKey)}
+                    {formatCourseTime(timeKey)}
 
                     <button
                       type="button"

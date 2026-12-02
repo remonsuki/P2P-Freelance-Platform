@@ -1,3 +1,5 @@
+const { existsSync } = require('node:fs');
+const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
 const pool = require('./db');
@@ -34,10 +36,16 @@ function configuredChain() {
 function createApp({ db = pool, allowedOrigins, secureCookies = process.env.NODE_ENV === 'production',
   chain = configuredChain(),
   generateCourseDraft = createCourseDraftGenerator(),
-  sessionHours = Number(process.env.SESSION_TTL_HOURS || 168) } = {}) {
+  sessionHours = Number(process.env.SESSION_TTL_HOURS || 168),
+  frontendDir } = {}) {
   if (!Number.isFinite(sessionHours) || sessionHours <= 0 || sessionHours > 720) throw new Error('SESSION_TTL_HOURS 必須介於 0 與 720 之間');
   const origins = new Set(allowedOrigins || (process.env.FRONTEND_ORIGINS
     || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map((origin) => origin.trim()).filter(Boolean));
+  if (frontendDir && !secureCookies && !allowedOrigins) {
+    const port = process.env.PORT || 5000;
+    origins.add(`http://localhost:${port}`);
+    origins.add(`http://127.0.0.1:${port}`);
+  }
   const app = express();
   const auth = createAuth(db, { secureCookies, sessionHours });
   const walletBinding = createWalletBinding(db, {secureCookies});
@@ -159,7 +167,17 @@ function createApp({ db = pool, allowedOrigins, secureCookies = process.env.NODE
     res.json({ ...draft, price: normalizeSuggestedPrice(draft.price, pricing), pricing });
   });
 
-  app.use((req, res) => res.status(404).json({ error: '找不到此 API' }));
+  const notFound = (req, res) => res.status(404).json({ error: '找不到此 API' });
+  if (frontendDir) {
+    app.use('/api', notFound);
+    app.use(express.static(frontendDir, { index: false, redirect: false }));
+    app.get('/{*page}', (req, res, next) => {
+      if (path.extname(req.path) || !req.accepts('html')) return next();
+      res.set('Cache-Control', 'no-cache');
+      return res.sendFile(path.join(frontendDir, 'index.html'));
+    });
+  }
+  app.use(notFound);
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
@@ -177,7 +195,10 @@ function createApp({ db = pool, allowedOrigins, secureCookies = process.env.NODE
   return app;
 }
 
-async function start() {
+async function start({ frontendDir } = {}) {
+  if (frontendDir && !existsSync(path.join(frontendDir, 'index.html'))) {
+    throw Object.assign(new Error('請先在專案根目錄執行 npm run build'), { code: 'FRONTEND_BUILD_MISSING' });
+  }
   assertConfigured();
   await pool.query('SELECT token_hash FROM user_sessions LIMIT 0');
   await pool.query('SELECT course_id FROM courses LIMIT 0');
@@ -193,7 +214,10 @@ async function start() {
     console.error('起始資金發放未啟用:', error.code || error.message);
   }
   const port = Number(process.env.PORT || 5000);
-  const server = createApp().listen(port, () => console.log(`YunBarter API 已連線 PostgreSQL：http://localhost:${port}`));
+  const server = createApp({ frontendDir }).listen(port, () => {
+    const service = frontendDir ? 'YunBarter' : 'YunBarter API';
+    console.log(`${service} 已連線 PostgreSQL：http://localhost:${server.address().port}`);
+  });
   let grantTimer;
   let grantInProgress;
   function processStarterGrant() {
@@ -222,8 +246,12 @@ async function start() {
 }
 
 if (require.main === module) {
-  start().catch(async (error) => {
-    console.error('後端啟動失敗，請確認 .env 並先執行 npm run db:migrate。', error.code || error.message);
+  const frontendDir = process.argv.includes('--serve-frontend')
+    ? path.join(__dirname, '../yunbarter-app/dist')
+    : undefined;
+  start({ frontendDir }).catch(async (error) => {
+    if (error.code === 'FRONTEND_BUILD_MISSING') console.error(error.message);
+    else console.error('後端啟動失敗，請確認 .env 並先執行 npm run db:migrate。', error.code || error.message);
     await pool.end();
     process.exitCode = 1;
   });

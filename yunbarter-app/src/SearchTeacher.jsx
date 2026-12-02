@@ -18,6 +18,7 @@ import { useLiveData } from './hooks/useLiveData';
 
 // ===== 共用課程類別視覺主題 =====
 import { getCategoryTheme } from './utils/categoryThemes';
+import { formatCourseTime } from './utils/courseTimes';
 
 import './SearchTeacher.css';
 
@@ -169,41 +170,6 @@ export default function SearchTeacher({
 
       setSelectedTeacher(null);
     }
-  };
-
-  /* ===== 課程時段格式化 ===== */
-
-  const formatTimeSlot = timeKey => {
-    if (!timeKey) return '';
-
-    const timeTranslation = {
-      Mon: '星期一',
-      Tue: '星期二',
-      Wed: '星期三',
-      Thu: '星期四',
-      Fri: '星期五',
-      Sat: '星期六',
-      Sun: '星期日',
-      Morning: '早上',
-      Afternoon: '下午',
-      Night: '晚上'
-    };
-
-    if (timeKey.includes('|')) {
-      const [datePart, slotPart] = timeKey.split('|');
-
-      return `${datePart} ${timeTranslation[slotPart] || slotPart}`;
-    }
-
-    if (timeKey.includes('-')) {
-      const [day, slot] = timeKey.split('-');
-
-      if (!day || !slot) return timeKey;
-
-      return `${timeTranslation[day]} ${timeTranslation[slot]}`;
-    }
-
-    return timeKey;
   };
 
   /* ===== Step 6.5.1：共用類別主題 ===== */
@@ -1416,7 +1382,7 @@ export default function SearchTeacher({
                           key={timeKey}
                           value={timeKey}
                         >
-                          {formatTimeSlot(timeKey)}
+                          {formatCourseTime(timeKey)}
                         </option>
                       ))
                       : (
