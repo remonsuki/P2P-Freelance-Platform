@@ -83,12 +83,21 @@ function createChainService(env = process.env, overrides = {}) {
       expiresAt:p.expires_at, txHash:p.last_tx_hash, fundedTxHash:p.funded_tx_hash, disputeReason:p.dispute_reason || '' };
   }
   async function eventTransaction(paymentId, blockNumber, state) {
+    const eventTopic = abi.getEvent('PaymentStateChanged').topicHash;
     const logs = await readRpc(() => provider.getLogs({ address:escrowAddress, fromBlock:blockNumber, toBlock:blockNumber,
-      topics:[abi.getEvent('PaymentStateChanged').topicHash,paymentId] }));
-    const log = logs.findLast(l => Number(abi.parseLog(l).args.state) === state);
+      topics:[eventTopic,paymentId] }));
+    const log = logs.findLast(l => !l.removed && l.address.toLowerCase() === escrowAddress.toLowerCase()
+      && l.topics[0] === eventTopic && l.topics[1] === paymentId && Number(abi.parseLog(l).args.state) === state);
     if (!log) throw new HttpError(502,'找不到託管合約的付款狀態事件');
     const [receipt,block] = await Promise.all([readRpc(() => provider.getTransactionReceipt(log.transactionHash)), readBlock(blockNumber)]);
-    if (!receipt || receipt.status !== 1 || receipt.blockHash !== block.hash || getAddress(receipt.to) !== escrowAddress) throw new HttpError(502,'鏈上收據尚未確認或不屬於託管合約');
+    // A smart wallet can call escrow internally. Verify the escrow event in the confirmed receipt.
+    if (!receipt || receipt.status !== 1 || receipt.hash !== log.transactionHash
+      || receipt.blockNumber !== blockNumber || receipt.blockHash !== block.hash
+      || !receipt.logs.some(event => !event.removed && event.address.toLowerCase() === escrowAddress.toLowerCase()
+        && event.index === log.index && event.data === log.data && event.topics.length === log.topics.length
+        && event.topics.every((topic, index) => topic === log.topics[index]))) {
+      throw new HttpError(502,'鏈上收據尚未確認或缺少對應的託管合約事件');
+    }
     return receipt.hash;
   }
   async function sync(db, paymentId, userId = null) {
@@ -109,14 +118,8 @@ function createChainService(env = process.env, overrides = {}) {
     const txHash = state ? await eventTransaction(paymentId,Number(payment.changedBlock),state) : null;
     const fundedHash = state === 1 ? txHash : state ? await eventTransaction(paymentId,Number(payment.fundedBlock),1) : null;
     if(state) {
-      try {
-        // All confirmed events for this payment fall between funding and the verified current state.
-        await history.payment(db,paymentId,Number(payment.fundedBlock),Number(payment.changedBlock));
-        await history.syncWallet(db,original.student_id);
-      } catch (error) {
-        if (isTransientRpc(error)) throw rpcUnavailable();
-        throw error;
-      }
+      // Back up this payment’s events. Wallet-wide history has its own sync endpoint.
+      await readRpc(() => history.payment(db,paymentId,Number(payment.fundedBlock),Number(payment.changedBlock)));
     }
     const status = state ? states[state] : confirmedBlock.timestamp > Number(original.quote.deadline) ? 'expired' : 'quoted';
     return transaction(db,async client=>{
@@ -143,13 +146,16 @@ function createChainService(env = process.env, overrides = {}) {
       return dto({...p,status,last_tx_hash:txHash,funded_tx_hash:fundedHash},userId);
     });
   }
-  async function reconcile(db, userId = null) {
+  async function reconcile(db, userId = null, { force = false } = {}) {
     const {rows}=await db.query(`SELECT payment_id FROM chain_payments WHERE status IN ${active}
       AND ($1::bigint IS NULL OR student_id=$1 OR teacher_id=$1)
-      AND chain_id=$2 AND LOWER(token_address)=$3 AND LOWER(escrow_address)=$4 ORDER BY updated_at LIMIT 50`,
-      [userId,chainId,tokenAddress.toLowerCase(),escrowAddress.toLowerCase()]);
+      AND chain_id=$2 AND LOWER(token_address)=$3 AND LOWER(escrow_address)=$4 ORDER BY updated_at,payment_id LIMIT $5`,
+      [userId,chainId,tokenAddress.toLowerCase(),escrowAddress.toLowerCase(),force ? null : 50]);
     const errors=[];
-    for(const p of rows) { try { await sync(db,p.payment_id,userId); } catch(e) { errors.push(e.message); } }
+    for(const p of rows) {
+      try { await sync(db,p.payment_id,userId); }
+      catch(error) { errors.push(error instanceof HttpError ? error.message : '目前無法同步鏈上付款'); }
+    }
     return errors;
   }
   async function quote(db,userId,body,signal) {
@@ -211,15 +217,17 @@ function createChainService(env = process.env, overrides = {}) {
 
 function backgroundRefresh(run) {
   const jobs = new Map();
-  return (userId) => {
+  return (userId, force = false) => {
     const previous = jobs.get(userId);
-    if (previous?.running || Date.now() < (previous?.retryAt ?? 0)) return previous;
+    if (previous?.running && (!force || previous.force)) return previous;
+    if (!force && Date.now() < (previous?.retryAt ?? 0)) return previous;
     clearTimeout(previous?.expiry);
 
-    const job = { state: previous?.state ?? null, error: previous?.error ?? null, running: true };
+    const job = { state: previous?.state ?? null, error: previous?.error ?? null, running: true, force };
     jobs.set(userId, job);
-    void Promise.resolve()
-      .then(() => run(userId))
+    // A forced pass can follow a limited poll, but both must not run for the same account at once.
+    job.finished = Promise.resolve(previous?.running ? previous.finished : undefined)
+      .then(() => run(userId, force))
       .then(state => {
         job.state = state;
         job.error = null;
@@ -229,7 +237,9 @@ function backgroundRefresh(run) {
       .finally(() => {
         job.running = false;
         job.retryAt = Date.now() + 15_000;
-        job.expiry = setTimeout(() => jobs.delete(userId), 120_000).unref();
+        if (jobs.get(userId) === job) {
+          job.expiry = setTimeout(() => jobs.delete(userId), 120_000).unref();
+        }
       });
     return job;
   };
@@ -237,7 +247,7 @@ function backgroundRefresh(run) {
 
 function installChainRoutes(app,db,chain) {
   const enabled=()=>{if(!chain) throw new HttpError(503,'SKILL 交易尚未啟用，請先部署託管合約並設定後端');};
-  const refreshPayments = chain ? backgroundRefresh(userId => chain.reconcile(db, userId)) : null;
+  const refreshPayments = chain ? backgroundRefresh((userId, force) => chain.reconcile(db, userId, { force })) : null;
   const refreshTransactions = chain ? backgroundRefresh(async userId => {
     await chain.ready();
     return chain.history.syncWallet(db, userId);
@@ -263,16 +273,26 @@ function installChainRoutes(app,db,chain) {
       if(!request.signal.aborted) throw error;
     } finally {res.off('close',abort);}
   });
-  app.get('/api/chain/payments',async(req,res)=>{
-    const {rows}=await db.query('SELECT * FROM chain_payments WHERE student_id=$1 OR teacher_id=$1 ORDER BY created_at DESC',[req.user.user_id]);
-    const refresh = refreshPayments?.(req.user.user_id);
+  async function paymentList(userId, refresh) {
+    const {rows}=await db.query('SELECT * FROM chain_payments WHERE student_id=$1 OR teacher_id=$1 ORDER BY created_at DESC',[userId]);
     const syncErrors = refresh?.error ? [refresh.error] : refresh?.state ?? [];
     // Quote/signature are public authorizations bound to the student's wallet, never secret keys.
-    res.json({payments:rows.map(p=>({paymentId:p.payment_id,courseTitle:p.course_title,amount:String(p.price),status:p.status,
-      role:String(p.student_id)===String(req.user.user_id)?'student':'teacher',quote:p.quote,signature:p.signature,
+    return {payments:rows.map(p=>({paymentId:p.payment_id,courseTitle:p.course_title,amount:String(p.price),status:p.status,
+      role:String(p.student_id)===String(userId)?'student':'teacher',quote:p.quote,signature:p.signature,
       chainId:Number(p.chain_id),tokenAddress:p.token_address,escrowAddress:p.escrow_address,expiresAt:p.expires_at,txHash:p.last_tx_hash,
       canOperate:chain?.matchesPayment(p) ?? false,
-      teacherName:p.teacher_name,studentName:p.student_name,disputeReason:p.dispute_reason||'',explorer:Number(p.chain_id)===SEPOLIA_CHAIN_ID?explorer:''})),syncErrors});
+      teacherName:p.teacher_name,studentName:p.student_name,disputeReason:p.dispute_reason||'',explorer:Number(p.chain_id)===SEPOLIA_CHAIN_ID?explorer:''})),syncErrors};
+  }
+  app.get('/api/chain/payments',async(req,res)=>{
+    const userId=req.user.user_id;
+    res.json(await paymentList(userId,refreshPayments?.(userId)));
+  });
+  app.post('/api/chain/payments/sync',async(req,res)=>{
+    enabled();
+    const userId=req.user.user_id;
+    const refresh=refreshPayments(userId,true);
+    await refresh.finished;
+    res.json(await paymentList(userId,refresh));
   });
   app.post('/api/chain/payments/:id/sync',async(req,res)=>{enabled();res.json(await chain.sync(db,req.params.id,req.user.user_id));});
   app.post('/api/chain/payments/:id/review',async(req,res)=>{

@@ -29,7 +29,7 @@ function createChainHistory({provider,chainId,confirmations,tokenAddress,escrowA
         if(event?.name==='PaymentStateChanged') paymentIds.push(lower(event.args.paymentId));
       }
     }
-    if(![token,escrow].includes(lower(tx.to))&&![token,escrow].includes(lower(receipt.contractAddress))&&!transfers.length&&!approvals.length) throw new HttpError(400,'此交易不屬於目前的 SKILL 合約');
+    if(![token,escrow].includes(lower(tx.to))&&![token,escrow].includes(lower(receipt.contractAddress))&&!transfers.length&&!approvals.length&&!paymentIds.length) throw new HttpError(400,'此交易不屬於目前的 SKILL 合約');
     const {rows:payments}=await db.query('SELECT payment_id,student_id,teacher_id FROM chain_payments WHERE payment_id=ANY($1::text[]) AND chain_id=$2 AND LOWER(escrow_address)=$3',[paymentIds,chainId,escrow]);
     if(userId!==null) {
       const {rows:[user]}=await db.query('SELECT verified_wallet_address FROM users WHERE user_id=$1',[userId]);

@@ -47,6 +47,7 @@ test('SKILL HTTP and PostgreSQL integration with mocked Sepolia RPC responses',a
   const funding=p=>f.observePayment('fund',p.quote,p.signature);
   const bookings=async u=>ok(await request('GET','/api/bookings',undefined,u.cookie));
   const advanceTo=timestamp=>f.advance(Number(timestamp)+1);
+  const intermediary='0x'+'3'.repeat(40);
   await t.test('configuration is checked and wallet proof is session-bound, single-use and cannot be forged',async()=>{
     const config=ok(await request('GET','/api/chain/config'));
     assert.equal(config.enabled,true);assert.equal(config.walletNetwork.chainId,'0xaa36a7');
@@ -83,10 +84,30 @@ test('SKILL HTTP and PostgreSQL integration with mocked Sepolia RPC responses',a
     assert.equal((await request('DELETE',`/api/teachers/${course.id}`,undefined,teacher.cookie)).status,409);
   });
   await t.test('confirmation depth is respected, retries are idempotent, and database contains no balances',async()=>{
-    funding(p);
+    f.observePayment('fund',p.quote,p.signature,intermediary);
     assert.equal((await sync(p)).status,'quoted');
     assert.equal((await bookings(student)).length,0);
-    f.advance();assert.equal((await sync(p)).status,'funded');
+    f.advance();
+    const getReceipt=f.provider.getTransactionReceipt;
+    f.provider.getTransactionReceipt=async hash=>{
+      const receipt=await getReceipt(hash);
+      return receipt?.to===intermediary ? {...receipt,logs:receipt.logs.map(log=>({...log,address:intermediary}))} : receipt;
+    };
+    try {
+      assert.equal((await request('POST',`/api/chain/payments/${p.paymentId}/sync`,{},student.cookie)).status,502);
+      assert.equal((await bookings(student)).length,0);
+    } finally { f.provider.getTransactionReceipt=getReceipt; }
+
+    const getLogs=f.provider.getLogs;
+    f.provider.getLogs=async filter=>{
+      if(filter.address===f.tokenAddress) throw Object.assign(new Error('Wallet history unavailable'),{code:'TIMEOUT'});
+      return getLogs(filter);
+    };
+    try {
+      const refreshed=ok(await request('POST','/api/chain/payments/sync',{},student.cookie));
+      assert.deepEqual(refreshed.syncErrors,[]);
+      assert.equal(refreshed.payments.find(payment=>payment.paymentId===p.paymentId).status,'funded');
+    } finally { f.provider.getLogs=getLogs; }
     assert.equal(ok(await request('GET','/api/chain/payments',undefined,student.cookie)).payments.find(order=>order.paymentId===p.paymentId).canOperate,true);
     await Promise.all([sync(p),sync(p)]);
     const orders=await bookings(student);assert.equal(orders.length,1);assert.equal(orders[0].paymentMethod,'skill');
@@ -99,7 +120,7 @@ test('SKILL HTTP and PostgreSQL integration with mocked Sepolia RPC responses',a
   });
   await t.test('settlement made while backend is offline is recovered after restart; cancellation refunds once',async()=>{
     await new Promise(resolve=>server.close(resolve));
-    f.observePayment('cancel',p.quote);f.advance();
+    f.observePayment('cancel',p.quote,undefined,intermediary);f.advance();
     await start();
     const deadline=Date.now()+8000;
     let payment;
@@ -140,8 +161,11 @@ test('SKILL HTTP and PostgreSQL integration with mocked Sepolia RPC responses',a
   await t.test('disputes and teacher refunds are reconciled without double credit',async()=>{
     const disputed=await quote(slots[2]);funding(disputed);f.advance();await sync(disputed);
     advanceTo(disputed.quote.startsAt);
-    f.observePayment('dispute',disputed.quote);f.advance();
-    assert.equal((await sync(disputed)).status,'disputed');
+    f.observePayment('dispute',disputed.quote,undefined,intermediary);f.advance();
+    const dispute=await sync(disputed);
+    assert.equal(dispute.status,'disputed');
+    const {rows:[disputeReceipt]}=await db.query('SELECT payment_id,token_transfers FROM chain_transaction_records WHERE tx_hash=$1',[dispute.txHash]);
+    assert.deepEqual(disputeReceipt,{payment_id:disputed.paymentId,token_transfers:[]});
     ok(await request('POST',`/api/chain/payments/${disputed.paymentId}/reason`,{reason:'課程爭議'},student.cookie));
     f.observePayment('refund',disputed.quote);f.advance();
     assert.equal((await sync(disputed)).status,'refunded');await sync(disputed);
@@ -149,11 +173,16 @@ test('SKILL HTTP and PostgreSQL integration with mocked Sepolia RPC responses',a
     assert.equal((await db.query('SELECT COUNT(*)::int n FROM legacy_point_transactions')).rows[0].n,0);
   });
   await t.test('all payment stages and approvals are backed up once; history is private and survives RPC outages',async()=>{
-    const hist=ok(await request('GET','/api/chain/transactions',undefined,student.cookie));
+    const deadline=Date.now()+8000;
+    let hist;
+    do {
+      hist=ok(await request('GET','/api/chain/transactions',undefined,student.cookie));
+      if(hist.transactions.some(r=>r.action==='approve')) break;
+      await delay(100);
+    } while(Date.now()<deadline);
     assert.equal(hist.syncError,null);
     assert.ok(hist.transactions.some(r=>r.action==='approve'));
     assert.ok(hist.transactions.some(r=>r.action==='fund'));
-    assert.ok(hist.transactions.some(r=>r.action==='dispute'));
     assert.ok(hist.transactions.some(r=>r.action==='refund'));
     assert.ok(hist.transactions.some(r=>r.action==='complete'));
     const row=hist.transactions.find(r=>r.action==='complete');

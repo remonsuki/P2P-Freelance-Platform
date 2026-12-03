@@ -37,7 +37,7 @@ function sepoliaPaymentRpc() {
     transactions.set(hash, { tx, receipt });
   }
 
-  function observePayment(method, quote, signature) {
+  function observePayment(method, quote, signature, transactionTo = escrowAddress) {
     const state = { fund: 1, dispute: 2, complete: 3, cancel: 4, refund: 4 }[method];
     assert.ok(state);
     const { student, teacher, paymentId, amount } = quote;
@@ -54,7 +54,10 @@ function sepoliaPaymentRpc() {
     }[method];
     if (transfer) events.push({ address: tokenAddress, event: token.encodeEventLog('Transfer', [...transfer, amount]) });
     const history = payments.get(paymentId) ?? [];
-    recordReceipt(actor, escrowAddress, escrow.encodeFunctionData(method, method === 'fund' ? [args, signature] : [paymentId]), events);
+    const data = transactionTo === escrowAddress
+      ? escrow.encodeFunctionData(method, method === 'fund' ? [args, signature] : [paymentId])
+      : '0x12345678';
+    recordReceipt(actor, transactionTo, data, events);
     history.push({ args, state, fundedBlock: history[0]?.fundedBlock ?? head.number, changedBlock: head.number });
     payments.set(paymentId, history);
   }

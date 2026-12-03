@@ -136,6 +136,77 @@ test('authenticated SKILL lists return saved records while Sepolia refreshes onc
   assert.deepEqual(calls, { payments: 1, wallet: 1 });
 });
 
+test('manual SKILL refresh waits for a fresh full pass and clears cached warnings', async (t) => {
+  const automatic = Promise.withResolvers();
+  const forced = Promise.withResolvers();
+  const forcedAgain = Promise.withResolvers();
+  const twoRequests = Promise.withResolvers();
+  const forcedStarted = Promise.withResolvers();
+  const calls = [];
+  let posts = 0;
+  const payment = { payment_id: 'payment-1', student_id: '1', status: 'funded', chain_id: 11155111 };
+  const db = {
+    async query(sql, values) {
+      if (sql.includes('FROM user_sessions')) return { rows: [{ user_id: '1' }] };
+      assert.match(sql, /SELECT \* FROM chain_payments/);
+      assert.deepEqual(values, ['1']);
+      return { rows: [payment] };
+    },
+  };
+  const chain = {
+    matchesPayment: () => true,
+    reconcile(_db, userId, { force }) {
+      calls.push({ userId, force });
+      if (calls.length === 2) forcedStarted.resolve();
+      return [automatic, forced, forcedAgain][calls.length - 1].promise;
+    },
+  };
+  const server = createApp({ db, chain }).listen(0, '127.0.0.1');
+  server.prependListener('request', req => {
+    if (req.method === 'POST' && ++posts === 2) twoRequests.resolve();
+  });
+  t.after(async () => {
+    automatic.resolve([]);
+    forced.resolve([]);
+    forcedAgain.resolve([]);
+    await new Promise(resolve => server.close(resolve));
+  });
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}/api/chain/payments`;
+  const request = async (method = 'GET') => {
+    const response = await fetch(method === 'POST' ? `${base}/sync` : base, {
+      method,
+      headers: { Cookie: `yunbarter_session=${'a'.repeat(64)}`, 'Content-Type': 'application/json' },
+      ...(method === 'POST' ? { body: JSON.stringify({ userId: '2' }) } : {}),
+      signal: AbortSignal.timeout(3000),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+
+  assert.equal((await request()).payments[0].status, 'funded');
+  const requests = [request('POST'), request('POST')];
+  await twoRequests.promise;
+  assert.deepEqual(calls, [{ userId: '1', force: false }]);
+  automatic.resolve([]);
+  await forcedStarted.promise;
+  assert.equal((await request()).payments[0].status, 'funded');
+  payment.status = 'released';
+  forced.resolve(['部分交易暫時無法確認']);
+  for (const result of await Promise.all(requests)) {
+    assert.equal(result.payments[0].status, 'released');
+    assert.deepEqual(result.syncErrors, ['部分交易暫時無法確認']);
+  }
+  assert.deepEqual((await request()).syncErrors, ['部分交易暫時無法確認']);
+
+  forcedAgain.resolve([]);
+  assert.deepEqual((await request('POST')).syncErrors, []);
+  assert.deepEqual((await request()).syncErrors, []);
+  assert.deepEqual(calls, [
+    { userId: '1', force: false }, { userId: '1', force: true }, { userId: '1', force: true },
+  ]);
+});
+
 test('private APIs reject missing, forged and expired sessions', async (t) => {
   let queries = 0;
   const db = { async query() { queries += 1; return { rows: [], rowCount: 0 }; } };
@@ -151,7 +222,7 @@ test('private APIs reject missing, forged and expired sessions', async (t) => {
     ['GET','/api/bookings'], ['POST','/api/bookings/1/cancel'], ['POST','/api/bookings/1/complete'],
     ['POST','/api/bookings/1/dispute'], ['POST','/api/bookings/1/refund'],
     ['POST','/api/chain/wallet/challenge'], ['POST','/api/chain/wallet/verify'], ['POST','/api/chain/quotes'],
-    ['GET','/api/chain/transactions'], ['POST','/api/chain/transactions/sync'], ['GET','/api/chain/payments'], ['POST','/api/chain/payments/invalid/sync'], ['POST','/api/chain/payments/invalid/review'],
+    ['GET','/api/chain/transactions'], ['POST','/api/chain/transactions/sync'], ['GET','/api/chain/payments'], ['POST','/api/chain/payments/sync'], ['POST','/api/chain/payments/invalid/sync'], ['POST','/api/chain/payments/invalid/review'],
   ];
   for (const [method, route] of routes) {
     const response = await fetch(base + route, { method, headers: { 'x-user-id': '1', Cookie: 'yunbarter_session=1' } });

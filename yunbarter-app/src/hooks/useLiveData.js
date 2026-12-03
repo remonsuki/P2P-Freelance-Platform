@@ -7,6 +7,13 @@ export function useLiveData(loader) {
   const [loading, setLoading] = useState(true);
   const sequence = useRef(0);
   const mounted = useRef(false);
+  const replaceData = useCallback(result => {
+    if (!mounted.current) return;
+    sequence.current += 1;
+    setData(result);
+    setError('');
+    setLoading(false);
+  }, []);
   const refresh = useCallback(async () => {
     const current = ++sequence.current;
     try {
@@ -35,5 +42,5 @@ export function useLiveData(loader) {
       window.removeEventListener('focus', visibleRefresh);
     };
   }, [refresh]);
-  return { data, error, loading, refresh };
+  return { data, error, loading, refresh, replaceData };
 }

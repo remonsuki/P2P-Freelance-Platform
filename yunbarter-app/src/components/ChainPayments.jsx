@@ -12,6 +12,7 @@ import {
   fetchChainConfig,
   fetchChainPayments,
   syncChainPayment,
+  syncChainPayments,
   reviewChainPayment,
   saveChainDisputeReason
 } from '../services/api';
@@ -116,7 +117,7 @@ export default function ChainPayments({
   showNotification,
   readOnly = false
 }) {
-  const { data, error, loading, refresh } =
+  const { data, error, loading, refresh, replaceData } =
     useLiveData(fetchChainPayments);
 
   const { connectWallet } = useWallet();
@@ -124,6 +125,8 @@ export default function ChainPayments({
   const activeOperation = useRef(null);
 
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState(null);
   const [operationMessage, setOperationMessage] = useState('');
   const [modal, setModal] = useState(null);
   const [reason, setReason] = useState('');
@@ -153,6 +156,38 @@ export default function ChainPayments({
     () => () => activeOperation.current?.abort(),
     []
   );
+
+  async function syncAllPayments() {
+    if (activeOperation.current) return;
+    const controller = new AbortController();
+    activeOperation.current = controller;
+    const { signal } = controller;
+    setBusy(true);
+    setSyncing(true);
+    setSyncFeedback(null);
+
+    try {
+      const result = await syncChainPayments(signal);
+      if (signal.aborted) return;
+      replaceData(result);
+      if (!result.syncErrors?.length) {
+        setSyncFeedback({ type: 'success', message: '已重新核對 SKILL 鏈上交易。' });
+      }
+    } catch (err) {
+      if (!signal.aborted) {
+        setSyncFeedback({
+          type: 'error',
+          message: err.status ? err.message : '目前無法連線同步，請稍後再試。'
+        });
+      }
+    } finally {
+      activeOperation.current = null;
+      if (!signal.aborted) {
+        setBusy(false);
+        setSyncing(false);
+      }
+    }
+  }
 
   /* ========================================
      原本的鏈上交易操作邏輯
@@ -368,11 +403,11 @@ export default function ChainPayments({
      載入與錯誤狀態
      ======================================== */
 
-  if (loading) {
+  if (readOnly && loading) {
     return <p>正在載入 SKILL 交易…</p>;
   }
 
-  if (error) {
+  if (readOnly && error) {
     return (
       <p role="alert">
         SKILL 交易載入失敗：{error}
@@ -380,33 +415,19 @@ export default function ChainPayments({
     );
   }
 
-  /* ===== 無交易紀錄 ===== */
+  const payments = data?.payments ?? [];
+  if (readOnly && !payments.length) return null;
 
-  if (!data?.payments?.length) {
-    if (readOnly) return null;
-
-    return (
-      <section className="yb-chain-empty">
-        <div className="yb-chain-empty-icon">
-          <ArrowRightLeft
-            size={30}
-            aria-hidden="true"
-          />
-        </div>
-
-        <h3>目前沒有合約託管紀錄</h3>
-
-        <p>
-          完成課程預約後，你的付款與託管資訊
-          將會顯示在這裡。
-        </p>
-      </section>
-    );
-  }
+  const hasSyncErrors = data?.syncErrors?.length > 0;
+  const visibleSyncFeedback = hasSyncErrors && syncFeedback?.type !== 'error'
+    ? { type: 'error', message: readOnly
+      ? '部分交易暫時無法確認。請稍後同步，勿重複付款。'
+      : '部分交易暫時無法確認。請稍後按「立即同步」再試，勿重複付款。' }
+    : syncFeedback;
 
   /* ===== Step 6.4.2：前端篩選邏輯 ===== */
 
-  const filteredPayments = data.payments.filter(payment => {
+  const filteredPayments = payments.filter(payment => {
     if (readOnly) return true;
 
     const matchesRole =
@@ -478,9 +499,23 @@ export default function ChainPayments({
         </h2>
 
         {!readOnly && (
-          <span className="yb-chain-count">
-            顯示 {filteredPayments.length} / 共 {data.payments.length} 筆
-          </span>
+          <div className="yb-chain-heading-actions">
+            {data && (
+              <span className="yb-chain-count">
+                顯示 {filteredPayments.length} / 共 {payments.length} 筆
+              </span>
+            )}
+            <button
+              type="button"
+              className="yb-chain-refresh"
+              aria-busy={syncing}
+              disabled={busy}
+              onClick={() => void syncAllPayments()}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              {syncing ? '同步中…' : '立即同步'}
+            </button>
+          </div>
         )}
       </div>
 
@@ -496,19 +531,33 @@ export default function ChainPayments({
           : '款項由合約託管。學生可在課前取消、完課後撥款，或在完課後 7 天內提出爭議；沒有爭議且超過 7 天時，老師可以領取款項。爭議退款須由老師同意。'}
       </p>
 
-      {data.syncErrors?.length > 0 && (
+      {!syncing && visibleSyncFeedback && (
         <p
-          role="alert"
-          style={{ color: '#b91c1c' }}
+          role={visibleSyncFeedback.type === 'error' ? 'alert' : 'status'}
+          style={{ color: visibleSyncFeedback.type === 'error' ? '#b91c1c' : '#166534' }}
         >
-          部分交易暫時無法確認。
-          請稍後同步，勿重複付款。
+          {visibleSyncFeedback.message}
         </p>
+      )}
+
+      {loading && !syncing && <p role="status">正在載入 SKILL 交易…</p>}
+      {error && !syncing && !visibleSyncFeedback && (
+        <p role="alert" style={{ color: '#b91c1c' }}>SKILL 交易載入失敗：{error}</p>
+      )}
+
+      {!loading && !error && !payments.length && (
+        <section className="yb-chain-empty">
+          <div className="yb-chain-empty-icon">
+            <ArrowRightLeft size={30} aria-hidden="true" />
+          </div>
+          <h3>目前沒有合約託管紀錄</h3>
+          <p>完成課程預約後，你的付款與託管資訊將會顯示在這裡。</p>
+        </section>
       )}
 
       {/* ===== Step 6.4.2：交易篩選工具列 ===== */}
 
-      {!readOnly && (
+      {!readOnly && payments.length > 0 && (
         <div className="yb-chain-filters">
 
           {/* 學習／授課角色篩選 */}
@@ -581,6 +630,7 @@ export default function ChainPayments({
       {/* ===== 篩選結果為空 ===== */}
 
       {!readOnly &&
+        payments.length > 0 &&
         filteredPayments.length === 0 && (
           <section className="yb-chain-empty">
 
