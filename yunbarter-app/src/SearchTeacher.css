@@ -24,6 +24,33 @@
   gap: 20px;
 }
 
+.booking-network-status {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  color: #475569;
+  font-size: 14px;
+}
+
+.booking-network-status p {
+  margin: 0;
+}
+
+.booking-network-status button {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e3a8a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.booking-network-status button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 /* 手機和平板版 */
 @media (max-width: 768px) {
   .search-layout {

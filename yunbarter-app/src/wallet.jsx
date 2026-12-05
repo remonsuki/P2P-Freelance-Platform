@@ -234,8 +234,12 @@ export default function Wallet({ showNotification }) {
     connectWallet
   } = useWallet();
 
-  const { data: config } =
-    useLiveData(fetchChainConfig);
+  const {
+    data: config,
+    error: configError,
+    loading: configLoading,
+    refresh: refreshConfig
+  } = useLiveData(fetchChainConfig);
 
   const {
     data: account,
@@ -272,9 +276,16 @@ export default function Wallet({ showNotification }) {
     wallet?.toLowerCase();
 
   const paymentNetwork =
-    isSepoliaPaymentConfig(config)
+    !configError && isSepoliaPaymentConfig(config)
       ? config
       : undefined;
+
+  const networkError = configError ||
+    (!configLoading && !paymentNetwork
+      ? config?.message || 'Sepolia 交易尚未就緒'
+      : '');
+  const summaryError = networkError || balanceError;
+  const availableBalance = paymentNetwork ? chainBalance : null;
 
   const showAddress =
     Boolean(wallet && revealedWallet === wallet);
@@ -394,7 +405,9 @@ export default function Wallet({ showNotification }) {
     try {
       await Promise.all([
         refresh(),
-        refreshChainBalance(signer, address)
+        signer && address
+          ? refreshChainBalance(signer, address, refreshConfig)
+          : refreshConfig()
       ]);
     } finally {
       setRefreshing(false);
@@ -466,10 +479,10 @@ export default function Wallet({ showNotification }) {
                 </h2>
               </div>
 
-              <span className="wallet-network-pill">
+              <span className="wallet-network-pill" role="status">
                 {paymentNetwork
                   ? 'Sepolia 測試網'
-                  : '網路資料待確認'}
+                  : configLoading ? '正在確認網路…' : '交易網路未就緒'}
               </span>
 
             </div>
@@ -483,7 +496,7 @@ export default function Wallet({ showNotification }) {
               <div className="wallet-balance-line">
                 <strong>
                   {isConnected
-                    ? chainBalance ?? '—'
+                    ? availableBalance ?? '—'
                     : '請連接錢包'}
                 </strong>
 
@@ -502,14 +515,14 @@ export default function Wallet({ showNotification }) {
 
             </div>
 
-            {/* ===== 餘額讀取錯誤 ===== */}
+            {/* ===== 網路或餘額讀取錯誤 ===== */}
 
-            {balanceError && (
+            {summaryError && (
               <p
                 role="alert"
                 className="wallet-summary-error"
               >
-                {balanceError}
+                {summaryError}
               </p>
             )}
 

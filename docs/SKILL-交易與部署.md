@@ -38,7 +38,7 @@ npm run build
 
 整合測試需可連線 PostgreSQL，可用 `TEST_DATABASE_URL` 指定測試連線。測試會建立並移除隨機命名的 schema。實際網路與合約驗證請依下列 Sepolia 驗收流程執行。
 
-## 部署至 Sepolia
+## 使用現有 Sepolia 部署
 
 ### 目前的 Sepolia 合約
 
@@ -50,6 +50,29 @@ npm run build
 | 託管合約部署 | [區塊 `12161778` 的部署交易](https://sepolia.etherscan.io/tx/0x614ddea007b3db4d4478fba7ed95a0845dd4e51a6530f63427ecb5df7c5c19a5) |
 
 舊鏈的付款及收據保留原 Chain ID，可在預約管理及錢包頁查閱。會員繼續使用原綁定的錢包地址，餘額與交易操作採用 Sepolia。
+
+### 各自在 localhost 啟動
+
+每台電腦都會啟動自己的 Express 後端並讀取自己的 `yunbarter-backend/.env`。共用 PostgreSQL 時，會員與課程資料會共用，鏈上設定仍由各後端讀取。使用同一個部署網址時，由提供該網址的後端統一讀取鏈上設定。
+
+1. 在各台電腦的 `yunbarter-backend/.env` 填入以下公開設定。新安裝可從 `.env.example` 複製，再設定資料庫和 `CHAIN_ENABLED`。已有 `.env` 就直接更新相關欄位。
+
+   ```dotenv
+   CHAIN_ENABLED=true
+   CHAIN_ID=11155111
+   CHAIN_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+   CHAIN_WALLET_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+   CHAIN_CONFIRMATIONS=2
+   CHAIN_START_BLOCK=12161778
+   SKILL_TOKEN_ADDRESS=0xF3A9Ad79A8bCDF5F58C4d79BADebB3F47715B009
+   SKILL_ESCROW_ADDRESS=0xE6B8B50E94C81ab8eb9eaeEC958ED164d33120b5
+   ```
+
+2. 由管理者在獲授權的後端設定現有的 `CHAIN_QUOTE_PRIVATE_KEY`。它對應的公開地址必須與託管合約的 `quoteSigner` 相同。這把金鑰只供後端簽發報價，使用現有合約時請沿用原本的金鑰。
+3. 若設定和預期不符，確認同名變數是否已出現在程序環境、`.env.chain.local` 或 `.env.starter.local`。這三處按照列出的順序優先於 `.env`。修改後重啟 `npm run dev`，從同一台電腦開啟 [鏈上設定檢查](http://localhost:5173/api/chain/config)。建置版預設使用 [5000 埠](http://localhost:5000/api/chain/config)。這項檢查不需要登入或錢包簽章。
+4. 確認回傳 `enabled: true` 和 `chainId: 11155111` 後，在該台瀏覽器開啟 MetaMask，選擇 Ethereum Sepolia 並授權原本綁定的地址。若回傳 `enabled: false`，先依 `message` 檢查後端 RPC、合約地址或報價設定。
+
+## 部署新的 SkillEscrow 至 Sepolia
 
 ### 1. 確認既有代幣
 

@@ -1,11 +1,20 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Wallet } = require('ethers');
+const { FetchRequest, Wallet } = require('ethers');
 const { walletNetwork } = require('../walletNetwork');
 const { createChainService } = require('../chain');
 const { createStarterFunds } = require('../starterFunds');
+const { sepoliaPaymentRpc } = require('./helpers/sepoliaPaymentRpc');
 
 const remote = 'https://ethereum-sepolia-rpc.publicnode.com';
+
+function chainSettings(fixture) {
+  return {
+    CHAIN_ENABLED: 'true', CHAIN_RPC_URL: remote,
+    CHAIN_QUOTE_PRIVATE_KEY: fixture.signer.privateKey,
+    SKILL_TOKEN_ADDRESS: fixture.tokenAddress, SKILL_ESCROW_ADDRESS: fixture.escrowAddress,
+  };
+}
 
 test('wallet metadata uses Sepolia, native ETH, and the configured public RPC', () => {
   const network = walletNetwork({ CHAIN_WALLET_RPC_URL: remote });
@@ -44,9 +53,53 @@ test('a remote RPC reporting the wrong network never reaches contract checks', a
     async getNetwork() { return { chainId: 1n }; },
     async getCode() { checkedContract = true; return '0x01'; },
   };
-  const chain = createChainService({ CHAIN_ENABLED: 'true', CHAIN_RPC_URL: remote,
-    CHAIN_QUOTE_PRIVATE_KEY: Wallet.createRandom().privateKey,
-    SKILL_TOKEN_ADDRESS: '0x' + '1'.repeat(40), SKILL_ESCROW_ADDRESS: '0x' + '2'.repeat(40) }, { provider });
-  await assert.rejects(() => chain.ready(), { status: 503 });
+  const chain = createChainService(chainSettings(sepoliaPaymentRpc()), { provider });
+  await assert.rejects(() => chain.ready(), { status: 503, message: /RPC 未連到 Ethereum Sepolia/ });
   assert.equal(checkedContract, false);
+});
+
+test('a Sepolia RPC that rejects batches still enables the chain service', { timeout: 5_000 }, async t => {
+  const fixture = sepoliaPaymentRpc();
+  const originalGetUrl = new FetchRequest(remote).getUrlFunc;
+  t.after(() => FetchRequest.registerGetUrl(originalGetUrl));
+  FetchRequest.registerGetUrl(async request => {
+    const payload = JSON.parse(Buffer.from(request.body).toString('utf8'));
+    let reply;
+    if (Array.isArray(payload)) {
+      reply = { id: null, error: { code: -32600, message: 'Batch requests are disabled' } };
+    } else {
+      const { id, method, params } = payload;
+      if (method === 'eth_chainId') reply = { id, result: '0xaa36a7' };
+      if (method === 'eth_getCode') reply = { id, result: await fixture.provider.getCode(params[0]) };
+      if (method === 'eth_call') reply = { id, result: await fixture.provider.call({ ...params[0], blockTag: params[1] }) };
+    }
+    return { statusCode: 200, statusMessage: 'OK', headers: { 'content-type': 'application/json' },
+      body: Buffer.from(JSON.stringify({ jsonrpc: '2.0', ...reply })) };
+  });
+  const chain = createChainService(chainSettings(fixture));
+  t.after(() => chain.provider.destroy());
+  await chain.ready();
+  assert.equal(chain.config().enabled, true);
+});
+
+test('readiness safely distinguishes RPC outages, missing deployments and quote signer mismatches', async () => {
+  const fixture = sepoliaPaymentRpc();
+  const settings = chainSettings(fixture);
+  const getCode = fixture.provider.getCode;
+  let attempts = 0;
+  fixture.provider.getCode = async () => {
+    attempts++;
+    throw Object.assign(new Error('private RPC details'), { code: 'ECONNRESET' });
+  };
+  const chain = createChainService(settings, { provider: fixture.provider });
+  await assert.rejects(() => chain.ready(), { status: 503, message: '目前無法連線至鏈上 RPC，請稍後重試' });
+  assert.equal(attempts, 2);
+
+  fixture.provider.getCode = async address => address === fixture.escrowAddress ? '0x' : getCode(address);
+  await assert.rejects(() => chain.ready(), { status: 503, message: /找不到託管合約/ });
+  fixture.provider.getCode = getCode;
+  await chain.ready();
+
+  const differentSigner = createChainService({ ...settings, CHAIN_QUOTE_PRIVATE_KEY: Wallet.createRandom().privateKey }, { provider: fixture.provider });
+  await assert.rejects(() => differentSigner.ready(), { status: 503, message: /後端報價簽章.*不符/ });
 });

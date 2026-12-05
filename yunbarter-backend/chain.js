@@ -10,9 +10,10 @@ const { HttpError, slot, id } = require('./marketplace');
 const states = ['quoted','funded','disputed','released','refunded'];
 const active = "('quoted','funded','disputed')";
 const explorer = 'https://sepolia.etherscan.io';
-const transientRpcCodes = new Set(['TIMEOUT', 'SERVER_ERROR', 'NETWORK_ERROR']);
+const transientRpcCodes = new Set(['TIMEOUT', 'SERVER_ERROR', 'NETWORK_ERROR', 'EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT']);
 const rpcUnavailable = () => new HttpError(503, '目前無法連線至鏈上 RPC，請稍後重試');
-const isTransientRpc = error => transientRpcCodes.has(error?.code) && error.event !== 'changed';
+const networkChanged = error => error?.code === 'NETWORK_ERROR' && error.event === 'changed';
+const isTransientRpc = error => transientRpcCodes.has(error?.code) && !networkChanged(error);
 const reference = value => {
   if (typeof value !== 'string' || !/^0x[0-9a-f]{64}$/.test(value)) throw new HttpError(400,'付款編號格式不正確');
   return value;
@@ -28,7 +29,8 @@ function createChainService(env = process.env, overrides = {}) {
   if (!provider) {
     const rpcRequest = new FetchRequest(sepoliaRpcUrl(env.CHAIN_RPC_URL, 'CHAIN_RPC_URL').href);
     rpcRequest.timeout = 6000;
-    provider = new JsonRpcProvider(rpcRequest, chainId, { cacheTimeout: -1 });
+    // Sepolia endpoints may support single JSON-RPC requests without supporting batches.
+    provider = new JsonRpcProvider(rpcRequest, chainId, { cacheTimeout: -1, batchMaxCount: 1 });
   }
   const signer = new Wallet(env.CHAIN_QUOTE_PRIVATE_KEY);
   const tokenAddress = getAddress(env.SKILL_TOKEN_ADDRESS);
@@ -54,18 +56,47 @@ function createChainService(env = process.env, overrides = {}) {
       throw Object.assign(new Error('RPC did not return a block'), { code: 'SERVER_ERROR' });
     });
   }
+  async function readContractMetadata(read, invalidContract) {
+    try { return await readRpc(read); }
+    catch (error) {
+      // Missing or incompatible contract methods can revert or return undecodable bytes.
+      if ((error?.code === 'CALL_EXCEPTION' && (error.data != null || error.info?.error?.code === 3))
+        || (error?.code === 'BAD_DATA' && typeof error.value === 'string')) {
+        throw new HttpError(503, invalidContract);
+      }
+      throw error;
+    }
+  }
+  const wrongNetwork = '後端 RPC 未連到 Ethereum Sepolia（11155111），請由管理者確認網路設定';
   let readiness;
   async function ready() {
     if (!readiness) readiness = (async () => {
-      if ((await readRpc(() => provider.getNetwork())).chainId !== BigInt(chainId)) throw new Error('RPC 網路與 CHAIN_ID 不符');
-      if (await readRpc(() => provider.getCode(escrowAddress)) === '0x' || await readRpc(() => provider.getCode(tokenAddress)) === '0x') throw new Error('找不到代幣或託管合約');
-      if (await readRpc(() => escrow.version()) !== 1n || getAddress(await readRpc(() => escrow.token())) !== tokenAddress || getAddress(await readRpc(() => escrow.quoteSigner())) !== signer.address) throw new Error('託管合約、代幣或報價簽章地址不符');
+      if ((await readRpc(() => provider.getNetwork())).chainId !== BigInt(chainId)) throw new HttpError(503, wrongNetwork);
+      if (await readRpc(() => provider.getCode(escrowAddress)) === '0x') {
+        throw new HttpError(503, 'Sepolia 上找不到託管合約，請由管理者確認託管合約地址');
+      }
+      if (await readRpc(() => provider.getCode(tokenAddress)) === '0x') {
+        throw new HttpError(503, 'Sepolia 上找不到 SKILL 代幣合約，請由管理者確認代幣地址');
+      }
+      const invalidEscrow = '託管合約的版本或 SKILL 代幣地址不符，請由管理者確認合約設定';
+      if (await readContractMetadata(() => escrow.version(), invalidEscrow) !== 1n
+        || getAddress(await readContractMetadata(() => escrow.token(), invalidEscrow)) !== tokenAddress) {
+        throw new HttpError(503, invalidEscrow);
+      }
+      if (getAddress(await readContractMetadata(() => escrow.quoteSigner(), invalidEscrow)) !== signer.address) {
+        throw new HttpError(503, '後端報價簽章與託管合約指定的地址不符，請由管理者確認報價設定');
+      }
       const token = new Contract(tokenAddress, ['function decimals() view returns(uint8)','function symbol() view returns(string)'], provider);
-      if (await readRpc(() => token.decimals()) !== 18n || await readRpc(() => token.symbol()) !== 'SKILL') throw new Error('目前付款只支援 18 位小數的 SKILL');
+      const invalidToken = 'Sepolia 代幣的符號或小數位數不符，請由管理者確認 18 位小數的 SKILL 代幣設定';
+      if (await readContractMetadata(() => token.decimals(), invalidToken) !== 18n
+        || await readContractMetadata(() => token.symbol(), invalidToken) !== 'SKILL') {
+        throw new HttpError(503, invalidToken);
+      }
     })().catch(error => {
       readiness = undefined;
       if (error instanceof HttpError) throw error;
-      throw new HttpError(503, '鏈上設定尚未就緒，請由管理者確認 RPC、網路、代幣與託管合約設定');
+      if (networkChanged(error)) throw new HttpError(503, wrongNetwork);
+      throw new HttpError(503, '目前無法透過 Sepolia RPC 驗證鏈上設定，請由管理者確認後端 RPC 設定');
     });
     await readiness;
   }

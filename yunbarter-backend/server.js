@@ -36,6 +36,7 @@ function configuredChain() {
 function createApp({ db = pool, allowedOrigins, secureCookies = process.env.NODE_ENV === 'production',
   chain = configuredChain(),
   generateCourseDraft = createCourseDraftGenerator(),
+  queueStarterFunds = process.env.YUNBARTER_QUEUE_STARTER_FUNDS !== 'false',
   sessionHours = Number(process.env.SESSION_TTL_HOURS || 168),
   frontendDir } = {}) {
   if (!Number.isFinite(sessionHours) || sessionHours <= 0 || sessionHours > 720) throw new Error('SESSION_TTL_HOURS 必須介於 0 與 720 之間');
@@ -81,9 +82,11 @@ function createApp({ db = pool, allowedOrigins, secureCookies = process.env.NODE
         'INSERT INTO users (email, password_hash, username,verified_wallet_address) VALUES ($1, $2, $3,$4) RETURNING user_id, username,verified_wallet_address',
         [email, passwordHash, userName,walletAddress],
       );
-      await client.query('INSERT INTO starter_skill_grants (user_id, wallet_address) VALUES ($1, $2)',
-        [created.user_id, created.verified_wallet_address]);
-      await client.query('INSERT INTO starter_eth_grants (user_id) VALUES ($1)', [created.user_id]);
+      if (queueStarterFunds) {
+        await client.query('INSERT INTO starter_skill_grants (user_id, wallet_address) VALUES ($1, $2)',
+          [created.user_id, created.verified_wallet_address]);
+        await client.query('INSERT INTO starter_eth_grants (user_id) VALUES ($1)', [created.user_id]);
+      }
       await auth.issueSession(req, res, created.user_id, client);
       return created;
     });
@@ -214,7 +217,8 @@ async function start({ frontendDir } = {}) {
     console.error('起始資金發放未啟用:', error.code || error.message);
   }
   const port = Number(process.env.PORT || 5000);
-  const server = createApp({ frontendDir }).listen(port, () => {
+  const host = process.env.YUNBARTER_LISTEN_HOST;
+  const server = createApp({ frontendDir }).listen(port, host, () => {
     const service = frontendDir ? 'YunBarter' : 'YunBarter API';
     console.log(`${service} 已連線 PostgreSQL：http://localhost:${server.address().port}`);
   });

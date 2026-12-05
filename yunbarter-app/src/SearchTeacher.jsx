@@ -30,11 +30,18 @@ export default function SearchTeacher({
 }) {
   const navigate = useNavigate();
 
-  const { data: chainConfig } =
-    useLiveData(fetchChainConfig);
+  const {
+    data: chainConfig,
+    error: chainConfigError,
+    loading: chainConfigLoading,
+    refresh: refreshChainConfig
+  } = useLiveData(fetchChainConfig);
+  const [checkingChainConfig, setCheckingChainConfig] = useState(false);
 
   const paymentsEnabled =
-    isSepoliaPaymentConfig(chainConfig);
+    !chainConfigError && isSepoliaPaymentConfig(chainConfig);
+  const paymentStatusMessage = chainConfigError ||
+    chainConfig?.message || 'Sepolia 交易尚未就緒';
 
   const {
     executeSkillTrade,
@@ -50,6 +57,8 @@ export default function SearchTeacher({
   const [sortBy, setSortBy] = useState('new');
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
+  const bookingDisabled = isTrading ||
+    !paymentsEnabled || !selectedTeacher?.availableTimes?.length;
 
   const availableCategories = useMemo(() => {
     const categories = teachers.map(t => t.category);
@@ -106,6 +115,15 @@ export default function SearchTeacher({
     setSelectedTimeSlot('');
   };
 
+  const retryChainConfig = async () => {
+    setCheckingChainConfig(true);
+    try {
+      await refreshChainConfig();
+    } finally {
+      setCheckingChainConfig(false);
+    }
+  };
+
   /* ===== 原本的預約及鏈上付款邏輯 ===== */
 
   const confirmBooking = async () => {
@@ -139,7 +157,7 @@ export default function SearchTeacher({
       showNotification(
         'error',
         '交易暫停',
-        chainConfig?.message || 'Sepolia 交易尚未就緒'
+        paymentStatusMessage
       );
 
       return;
@@ -1332,10 +1350,20 @@ export default function SearchTeacher({
                 </p>
 
                 {!paymentsEnabled && (
-                  <p role="alert">
-                    {chainConfig?.message ||
-                      'Sepolia 交易尚未就緒'}
-                  </p>
+                  <div className="booking-network-status">
+                    {chainConfigLoading || checkingChainConfig
+                      ? <p role="status">正在確認 Sepolia 交易網路…</p>
+                      : <p role="alert">{paymentStatusMessage}</p>}
+                    {!chainConfigLoading && (
+                      <button
+                        type="button"
+                        disabled={checkingChainConfig}
+                        onClick={retryChainConfig}
+                      >
+                        重新檢查交易網路
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {/* 選擇老師時段 */}
@@ -1460,11 +1488,7 @@ export default function SearchTeacher({
                 <button
                   type="button"
                   onClick={confirmBooking}
-                  disabled={
-                    isTrading ||
-                    !paymentsEnabled ||
-                    !selectedTeacher.availableTimes?.length
-                  }
+                  disabled={bookingDisabled}
                   style={{
                     width: '100%',
                     padding: '16px',
@@ -1474,7 +1498,7 @@ export default function SearchTeacher({
                     borderRadius: '12px',
                     fontWeight: 'bold',
                     fontSize: '16px',
-                    cursor: isTrading
+                    cursor: bookingDisabled
                       ? 'not-allowed'
                       : 'pointer',
                     display: 'flex',
@@ -1483,10 +1507,10 @@ export default function SearchTeacher({
                     gap: '10px',
                     boxShadow:
                       '0 10px 20px -5px rgba(15,23,42,0.3)',
-                    opacity: isTrading ? 0.7 : 1
+                    opacity: bookingDisabled ? 0.7 : 1
                   }}
                   onMouseOver={e => {
-                    if (!isTrading) {
+                    if (!bookingDisabled) {
                       e.currentTarget.style.backgroundColor =
                         '#1e293b';
                     }

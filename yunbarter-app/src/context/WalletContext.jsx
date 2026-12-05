@@ -45,11 +45,11 @@ export function WalletProvider({ children }) {
   const isConnected = Boolean(address);
 
   /** 讀取鏈上 SKILL 代幣餘額 */
-  const refreshChainBalance = useCallback(async (signerOrProvider, userAddress) => {
+  const refreshChainBalance = useCallback(async (signerOrProvider, userAddress, loadConfig = fetchChainConfig) => {
     if (!signerOrProvider || !userAddress) return null;
     const request=++balanceRequest.current;
     try {
-      const config = await fetchChainConfig();
+      const config = await loadConfig();
       if(!isSepoliaPaymentConfig(config)) throw new Error(config?.message||'Sepolia 交易尚未就緒');
       const rpc=signerOrProvider.provider || signerOrProvider;
       const network = await rpc.getNetwork();

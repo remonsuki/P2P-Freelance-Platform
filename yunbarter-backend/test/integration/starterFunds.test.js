@@ -8,6 +8,7 @@ const { assertConfigured, connectionOptions } = require('../../db');
 const { migrate } = require('../../scripts/migrate');
 const { createApp } = require('../../server');
 const { createStarterFunds } = require('../../starterFunds');
+const { registerAccount } = require('../helpers/register');
 
 function starterRpc(donor, recipient) {
   const tokenAddress = '0x' + '1'.repeat(40);
@@ -109,7 +110,7 @@ test('verified registration processes both starter grants once with mocked Sepol
 
   server = createApp({ db, chain: null, secureCookies: false }).listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const base = `http://127.0.0.1:${server.address().port}`;
+  let base = `http://127.0.0.1:${server.address().port}`;
   async function request(route, body, cookie) {
     const response = await fetch(base + route, {
       method: 'POST',
@@ -217,4 +218,20 @@ test('verified registration processes both starter grants once with mocked Sepol
   assert.equal((await chain.provider.getTransactionReceipt(ethHash)).status, 1);
   assert.equal(chain.skillBalance(), skillAmount);
   assert.deepEqual(chain.sentTransfers, [{ hash: skillHash, amount: skillAmount }]);
+
+  await t.test('registration can bind a wallet and sign in without adding starter grants', async () => {
+    await new Promise(resolve => server.close(resolve));
+    server = createApp({ db, chain: null, secureCookies: true, queueStarterFunds: false }).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}`;
+
+    const wallet = Wallet.createRandom();
+    const signup = await registerAccount((_method, route, body, cookie) => request(route, body, cookie),
+      { ...payload, email: 'public-signup@example.com' }, wallet);
+    assert.equal(signup.status, 201);
+    const response = await fetch(`${base}/api/user/wallet`, { headers: { Cookie: signup.cookie } });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).verifiedWalletAddress, wallet.address.toLowerCase());
+    assert.deepEqual(await grants(), confirmed);
+  });
 });
